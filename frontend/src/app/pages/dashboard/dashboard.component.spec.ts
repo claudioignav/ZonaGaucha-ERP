@@ -1,10 +1,8 @@
 import { ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DashboardComponent, colorPlataforma, etiquetaPorcentaje } from './dashboard.component';
-import { PesosPipe } from '../../pipes/pesos.pipe';
 import { RUTAS_API } from '../../services/api';
 
 const registros = {
@@ -34,8 +32,7 @@ describe('DashboardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CommonModule],
-      declarations: [DashboardComponent, PesosPipe],
+      imports: [DashboardComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 

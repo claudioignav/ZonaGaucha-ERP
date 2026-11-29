@@ -62,3 +62,31 @@ it('envia el formulario y recibe los totales calculados', () => {
 
   peticion.flush({ id: 1 });
 });
+
+it('solicita al servidor la pagina, el limite y los filtros del listado', () => {
+  servicio.listarPagina({ plataforma: 'Shopify' }, 2, 10).subscribe((respuesta) => {
+    expect(respuesta.total).toBe(3292);
+    expect(respuesta.ventas).toEqual([]);
+  });
+  const peticion = http.expectOne((r) => r.url === RUTAS_API.ventas);
+  expect(peticion.request.params.get('pagina')).toBe('2');
+  expect(peticion.request.params.get('limite')).toBe('10');
+  expect(peticion.request.params.get('plataforma')).toBe('Shopify');
+  peticion.flush({ ventas: [], total: 3292, pagina: 2, limite: 10 });
+});
+
+it('la consulta paginada empieza por diez registros y comunica errores', () => {
+  servicio.listarPagina().subscribe({ error: (error: Error) => expect(error.message).toBe('No se pudo conectar con el servidor. Inténtalo nuevamente.') });
+  const peticion = http.expectOne((r) => r.url === RUTAS_API.ventas);
+  expect(peticion.request.params.get('pagina')).toBe('1');
+  expect(peticion.request.params.get('limite')).toBe('10');
+  peticion.flush({ error: 'Sin conexion' }, { status: 503, statusText: 'Unavailable' });
+});
+
+it('el historial pide solo las opciones de sus filtros', () => {
+  const servicio = TestBed.inject(VentaService);
+  servicio.opcionesHistorial().subscribe();
+  const peticion = http.expectOne((r) => r.url === RUTAS_API.ventas + '/opciones');
+  expect(peticion.request.params.get('historial')).toBe('true');
+  peticion.flush({});
+});

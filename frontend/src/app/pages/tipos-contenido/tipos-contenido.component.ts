@@ -1,10 +1,12 @@
+import { UiCompartidaModule } from '../../ui-compartida.module';
 import { Component } from '@angular/core';
 import { TipoContenido } from '../../models/tipo-contenido';
 import { PaginaCatalogo } from '../pagina-catalogo';
 
 @Component({
   selector: 'app-tipos-contenido',
-  standalone: false,
+  standalone: true,
+  imports: [UiCompartidaModule],
   templateUrl: './tipos-contenido.component.html',
   styleUrl: './tipos-contenido.component.scss',
 })

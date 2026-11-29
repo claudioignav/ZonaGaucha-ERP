@@ -39,9 +39,13 @@ it('pide el pdf como archivo con los mismos filtros del listado', () => {
 
 it('consulta resumen y opciones del backend', () => {
   servicio.resumen().subscribe();
-  http.expectOne(RUTAS_API.compras + '/resumen').flush({});
+  const resumen = http.expectOne(RUTAS_API.compras + '/resumen');
+  expect(resumen.request.method).toBe('GET');
+  resumen.flush({});
   servicio.opciones().subscribe();
-  http.expectOne(RUTAS_API.compras + '/opciones').flush({});
+  const opciones = http.expectOne(RUTAS_API.compras + '/opciones');
+  expect(opciones.request.method).toBe('GET');
+  opciones.flush({});
 });
 
 it('envia el formulario y recibe los totales calculados', () => {
@@ -66,4 +70,24 @@ it('envia el formulario y recibe los totales calculados', () => {
   expect(peticion.request.body).toEqual(datos);
 
   peticion.flush({ id: 1 });
+});
+
+it('el historial pide solo las opciones de sus filtros', () => {
+  const servicio = TestBed.inject(CompraService);
+  servicio.opcionesHistorial().subscribe();
+  const peticion = http.expectOne((r) => r.url === RUTAS_API.compras + '/opciones');
+  expect(peticion.request.params.get('historial')).toBe('true');
+  peticion.flush({});
+});
+
+it('pagina las compras conservando los filtros', () => {
+  const servicio = TestBed.inject(CompraService);
+  servicio.listarPagina({ proveedor: 'Sur' }, 2).subscribe();
+  const peticion = http.expectOne((r) => r.url === RUTAS_API.compras);
+  expect(peticion.request.params.get('pagina')).toBe('2');
+  expect(peticion.request.params.get('limite')).toBe('10');
+  expect(peticion.request.params.get('proveedor')).toBe('Sur');
+  peticion.flush({ compras: [], total: 0, pagina: 2, limite: 10 });
+  servicio.listarPagina().subscribe();
+  http.expectOne((r) => r.url === RUTAS_API.compras).flush({ compras: [], total: 0, pagina: 1, limite: 10 });
 });

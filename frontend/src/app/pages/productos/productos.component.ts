@@ -1,10 +1,12 @@
+import { UiCompartidaModule } from '../../ui-compartida.module';
 import { Component } from '@angular/core';
 import { Producto } from '../../models/producto';
 import { PaginaCatalogo } from '../pagina-catalogo';
 
 @Component({
   selector: 'app-productos',
-  standalone: false,
+  standalone: true,
+  imports: [UiCompartidaModule],
   templateUrl: './productos.component.html',
   styleUrl: './productos.component.scss',
 })

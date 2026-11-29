@@ -12,6 +12,14 @@ export class InventarioService {
     return this.http.get<Lote[]>(RUTAS_API.inventario + '/lotes').pipe(manejarErrorHttp());
   }
 
+  cabeceras() {
+    return this.http.get<Lote[]>(RUTAS_API.inventario + '/lotes', { params: { resumen: 'true' } }).pipe(manejarErrorHttp());
+  }
+
+  detalle(numero: number) {
+    return this.http.get<Lote>(RUTAS_API.inventario + '/lotes/' + numero).pipe(manejarErrorHttp());
+  }
+
   resumen() {
     return this.http
       .get<ResumenInventario>(RUTAS_API.inventario + '/resumen')

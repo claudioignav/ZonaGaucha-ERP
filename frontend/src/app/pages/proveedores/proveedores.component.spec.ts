@@ -24,7 +24,7 @@ let navegar: ReturnType<typeof vi.spyOn>;
 
 beforeEach(async () => {
   TestBed.configureTestingModule({
-    imports: [AppModule],
+    imports: [AppModule, ProveedoresComponent],
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   http = TestBed.inject(HttpTestingController);

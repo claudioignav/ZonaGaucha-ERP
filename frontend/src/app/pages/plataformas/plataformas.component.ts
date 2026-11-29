@@ -1,10 +1,12 @@
+import { UiCompartidaModule } from '../../ui-compartida.module';
 import { Component } from '@angular/core';
 import { Plataforma } from '../../models/plataforma';
 import { PaginaCatalogo } from '../pagina-catalogo';
 
 @Component({
   selector: 'app-plataformas',
-  standalone: false,
+  standalone: true,
+  imports: [UiCompartidaModule],
   templateUrl: './plataformas.component.html',
   styleUrl: './plataformas.component.scss',
 })

@@ -22,6 +22,8 @@ const registros = [
     valorAdicional: 100,
   },
 ];
+const pagina = (ventas: typeof registros, total = ventas.length, actual = 1) => ({ ventas, total, pagina: actual, limite: 10 });
+
 let fixture: ComponentFixture<VentasComponent>;
 let http: HttpTestingController;
 let navegar: ReturnType<typeof vi.spyOn>;
@@ -37,7 +39,7 @@ beforeEach(async () => {
     this.open = false;
   });
   TestBed.configureTestingModule({
-    imports: [AppModule],
+    imports: [AppModule, VentasComponent],
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   TestBed.inject(AuthService).sesion = { token: 'prueba', id: 1, nombre: 'Ana', rol: 'Administrador' };
@@ -66,7 +68,7 @@ beforeEach(async () => {
         promedioVenta: 20,
         productosDisponibles: 8,
       });
-    else if (peticion.request.url === RUTAS_API.ventas) peticion.flush(registros);
+    else if (peticion.request.url === RUTAS_API.ventas) peticion.flush(pagina(registros));
     else peticion.flush([{ id: 1, nombre: 'Tarjeta' }]);
   }
 
@@ -91,7 +93,7 @@ it('vuelve a consultar al aplicar un filtro', () => {
 
   expect(peticion.request.params.get('numeroFactura')).toBe('F1');
 
-  peticion.flush([]);
+  peticion.flush(pagina([]));
 
   expect(fixture.componentInstance.ventas).toEqual([]);
 });
@@ -105,7 +107,7 @@ it('envia el rango de fechas elegido como aaaa-mm-dd', () => {
   expect(peticion.request.params.get('desde')).toBe('2026-11-01');
   expect(peticion.request.params.get('hasta')).toBe('2026-11-15');
 
-  peticion.flush([]);
+  peticion.flush(pagina([]));
 });
 
 it('sin rango no limita las fechas del listado', () => {
@@ -116,7 +118,7 @@ it('sin rango no limita las fechas del listado', () => {
   expect(peticion.request.params.get('desde')).toBe('');
   expect(peticion.request.params.get('hasta')).toBe('');
 
-  peticion.flush([]);
+  peticion.flush(pagina([]));
 });
 
 it('no consulta si la fecha desde es posterior a la fecha hasta', () => {
@@ -163,7 +165,7 @@ it('el usuario registra pero no consulta metricas ni ve acciones de modificacion
   http.expectNone(RUTAS_API.ventas + '/resumen');
   for (const peticion of http.match(() => true)) {
     if (peticion.request.url.endsWith('/opciones')) peticion.flush({});
-    else peticion.flush(registros);
+    else peticion.flush(pagina(registros));
   }
   await pantalla.whenStable();
   expect(pantalla.nativeElement.querySelector('a[href="/ventas/nueva"]')).not.toBeNull();
@@ -179,7 +181,7 @@ it('el administrador conserva metricas y acciones de modificacion', () => {
 it.each(['Shopify', 'SHOPIFY', ' shopify ', 'Mercado Libre', 'MercadoLibre', ' MERCADO  LIBRE '])(
   'oculta editar y eliminar para las ventas de %s y conserva su detalle', async (plataforma) => {
     fixture.componentInstance.buscarVentas();
-    http.expectOne((r) => r.url === RUTAS_API.ventas).flush([{ ...registros[0], plataforma }]);
+    http.expectOne((r) => r.url === RUTAS_API.ventas).flush(pagina([{ ...registros[0], plataforma }]));
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('button[title="Editar"]')).toBeNull();
@@ -194,11 +196,11 @@ it.each(['Shopify', 'SHOPIFY', ' shopify ', 'Mercado Libre', 'MercadoLibre', ' M
 
 it('mantiene las acciones de otras plataformas junto a ventas externas de solo lectura', async () => {
   fixture.componentInstance.buscarVentas();
-  http.expectOne((r) => r.url === RUTAS_API.ventas).flush(
+  http.expectOne((r) => r.url === RUTAS_API.ventas).flush(pagina(
     ['Shopify', 'Mercado Libre', 'WhatsApp', 'Instagram', 'Facebook', 'Web'].map((plataforma, i) => ({
       ...registros[0], id: i + 1, plataforma,
     })),
-  );
+  ));
   await fixture.whenStable();
 
   const filas = Array.from(
@@ -214,7 +216,7 @@ it('mantiene las acciones de otras plataformas junto a ventas externas de solo l
 
 it('muestra una fila por venta y abre su detalle con precio por linea', () => {
   fixture.componentInstance.buscarVentas();
-  http.expectOne((r) => r.url === RUTAS_API.ventas).flush([
+  http.expectOne((r) => r.url === RUTAS_API.ventas).flush(pagina([
     {
       ...registros[0],
       productos: [
@@ -222,7 +224,7 @@ it('muestra una fila por venta y abre su detalle con precio por linea', () => {
         { producto: 'Bolso', cantidad: 1, precioUnitario: null, subtotal: null },
       ],
     },
-  ]);
+  ]));
   fixture.detectChanges();
 
   const filas = fixture.nativeElement.querySelectorAll('tbody tr');
@@ -261,60 +263,63 @@ it('cierra el detalle al cancelar el dialogo', () => {
 });
 
 
-it('cambia las filas visibles al avanzar y volver a la primera página', async () => {
+it('solicita diez registros al avanzar y conserva el total del servidor', async () => {
   fixture.componentInstance.buscarVentas();
-  http.expectOne((r) => r.url === RUTAS_API.ventas).flush(
-    Array.from({ length: 21 }, (_, i) => ({ ...registros[0], id: i + 1, numeroFactura: 'B' + (i + 1) })),
-  );
-  await fixture.whenStable();
-
-  const filas = () => Array.from(fixture.nativeElement.querySelectorAll('app-tabla-contenido tbody tr')) as HTMLTableRowElement[];
-  const boton = (texto: string) => (Array.from(fixture.nativeElement.querySelectorAll('app-tabla-contenido button')) as HTMLButtonElement[])
-    .find((b) => b.textContent?.trim() === texto)!;
-
-  expect(filas()).toHaveLength(10);
-  expect(filas()[0].cells[0].textContent).toBe('B1');
-  boton('Siguiente').click();
-  await fixture.whenStable();
-  expect(filas()).toHaveLength(10);
-  expect(filas()[0].cells[0].textContent).toBe('B11');
-  boton('Siguiente').click();
-  await fixture.whenStable();
-  expect(filas()).toHaveLength(1);
-  expect(filas()[0].cells[0].textContent).toBe('B21');
-  expect(boton('Siguiente').disabled).toBe(true);
-  boton('1').click();
-  await fixture.whenStable();
-  expect(filas()).toHaveLength(10);
-  expect(filas()[0].cells[0].textContent).toBe('B1');
-});
-
-it('vuelve a la primera página al filtrar y muestra cero cuando no hay resultados', async () => {
-  const listado = Array.from({ length: 21 }, (_, i) => ({
-    ...registros[0], id: i + 1, numeroFactura: 'B' + (i + 1),
-  }));
-  fixture.componentInstance.buscarVentas();
-  http.expectOne((r) => r.url === RUTAS_API.ventas).flush(listado);
+  const primera = http.expectOne((r) => r.url === RUTAS_API.ventas);
+  expect(primera.request.params.get('pagina')).toBe('1');
+  expect(primera.request.params.get('limite')).toBe('10');
+  primera.flush(pagina(registros, 21));
   await fixture.whenStable();
   const siguiente = () => (Array.from(fixture.nativeElement.querySelectorAll('app-tabla-contenido button')) as HTMLButtonElement[])
-    .find((b) => b.textContent?.trim() === 'Siguiente')!;
+    .find((boton) => boton.textContent?.trim() === 'Siguiente')!;
   siguiente().click();
+  const segunda = http.expectOne((r) => r.url === RUTAS_API.ventas);
+  expect(segunda.request.params.get('pagina')).toBe('2');
+  segunda.flush(pagina([{ ...registros[0], id: 11, numeroFactura: 'B11' }], 21, 2));
   await fixture.whenStable();
-
-  fixture.componentInstance.filtros.numeroFactura = 'FILTRADA';
-  fixture.componentInstance.buscarVentas();
-  http.expectOne((r) => r.url === RUTAS_API.ventas).flush(
-    listado.map((registro) => ({ ...registro, numeroFactura: 'FILTRADA-' + registro.id })),
-  );
+  expect(fixture.nativeElement.querySelector('tbody tr td').textContent).toBe('B11');
+  expect(fixture.componentInstance.totalRegistros).toBe(21);
+  siguiente().click();
+  http.expectOne((r) => r.url === RUTAS_API.ventas)
+    .flush(pagina([{ ...registros[0], id: 21, numeroFactura: 'B21' }], 21, 3));
   await fixture.whenStable();
-  const tabla = fixture.nativeElement.querySelector('app-tabla-contenido');
-  expect(tabla.querySelector('tbody tr td').textContent).toBe('FILTRADA-1');
-  expect(tabla.textContent.replace(/\s+/g, ' ')).toContain('Mostrando 1-10 de 21 registros');
-
-  fixture.componentInstance.buscarVentas();
-  http.expectOne((r) => r.url === RUTAS_API.ventas).flush([]);
-  await fixture.whenStable();
-  expect(tabla.querySelectorAll('tbody tr')).toHaveLength(0);
-  expect(tabla.textContent.replace(/\s+/g, ' ')).toContain('Mostrando 0-0 de 0 registros');
   expect(siguiente().disabled).toBe(true);
+});
+
+it('conserva los filtros aplicados al cambiar de pagina y vuelve a la primera al buscar', () => {
+  fixture.componentInstance.filtros.plataforma = 'Shopify';
+  fixture.componentInstance.buscarVentas();
+  http.expectOne((r) => r.url === RUTAS_API.ventas).flush(pagina(registros, 21));
+  fixture.componentInstance.filtros.plataforma = 'WhatsApp';
+  fixture.componentInstance.cambiarPagina(2);
+  const segunda = http.expectOne((r) => r.url === RUTAS_API.ventas);
+  expect(segunda.request.params.get('plataforma')).toBe('Shopify');
+  segunda.flush(pagina(registros, 21, 2));
+  fixture.componentInstance.buscarVentas();
+  const nueva = http.expectOne((r) => r.url === RUTAS_API.ventas);
+  expect(nueva.request.params.get('pagina')).toBe('1');
+  expect(nueva.request.params.get('plataforma')).toBe('WhatsApp');
+  nueva.flush(pagina([]));
+  expect(fixture.componentInstance.paginaActual).toBe(1);
+  expect(fixture.componentInstance.totalRegistros).toBe(0);
+});
+
+it('cancela una consulta anterior para que no reemplace los filtros mas recientes', () => {
+  fixture.componentInstance.buscarVentas();
+  const anterior = http.expectOne((r) => r.url === RUTAS_API.ventas);
+  fixture.componentInstance.filtros.numeroFactura = 'NUEVA';
+  fixture.componentInstance.buscarVentas();
+  expect(anterior.cancelled).toBe(true);
+  http.expectOne((r) => r.url === RUTAS_API.ventas).flush(pagina([]));
+});
+
+it('ignora paginas invalidas y cancela la consulta al destruir la pantalla', () => {
+  fixture.componentInstance.cambiarPagina(0);
+  fixture.componentInstance.cambiarPagina(99);
+  fixture.componentInstance.cambiarPagina(1.5);
+  http.expectNone((r) => r.url === RUTAS_API.ventas);
+  fixture.componentInstance.buscarVentas();
+  const pendiente = http.expectOne((r) => r.url === RUTAS_API.ventas);
+  fixture.destroy();
+  expect(pendiente.cancelled).toBe(true);
 });

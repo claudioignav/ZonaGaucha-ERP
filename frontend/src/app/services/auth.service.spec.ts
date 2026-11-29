@@ -67,7 +67,7 @@ it('muestra error de conexion cuando falta respuesta del backend', () => {
     .subscribe({ error: (e) => (mensaje = e.message) });
   http.expectOne(RUTAS_API.login).error(new ProgressEvent('error'));
 
-  expect(mensaje).toContain('Intenta nuevamente');
+  expect(mensaje).toBe('No se pudo conectar con el servidor. Inténtalo nuevamente.');
 });
 
 it('recupera la sesion al recargar mientras el token esta vigente', () => {

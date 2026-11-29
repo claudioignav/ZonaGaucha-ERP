@@ -1,10 +1,12 @@
+import { UiCompartidaModule } from '../../ui-compartida.module';
 import { Component } from '@angular/core';
 import { TipoPago } from '../../models/tipo-pago';
 import { PaginaCatalogo } from '../pagina-catalogo';
 
 @Component({
   selector: 'app-tipos-pago',
-  standalone: false,
+  standalone: true,
+  imports: [UiCompartidaModule],
   templateUrl: './tipos-pago.component.html',
   styleUrl: './tipos-pago.component.scss',
 })

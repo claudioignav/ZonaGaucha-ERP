@@ -7,9 +7,11 @@ export const manejarErrorHttp = <T>(): MonoTypeOperatorFunction<T> =>
     throwError(
       () =>
         new Error(
-          typeof error.error?.error === 'string'
-            ? error.error.error
-            : 'No se pudo completar la solicitud. Intenta nuevamente.',
+          [0, 502, 503, 504].includes(error.status)
+            ? 'No se pudo conectar con el servidor. Inténtalo nuevamente.'
+            : typeof error.error?.error === 'string'
+              ? error.error.error
+              : 'No se pudo completar la solicitud. Intenta nuevamente.',
         ),
     ),
   );

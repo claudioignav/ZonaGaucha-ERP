@@ -1,5 +1,6 @@
-import { finalize } from 'rxjs';
-import { Component, inject, OnInit, ChangeDetectorRef, HostListener } from '@angular/core';
+import { UiCompartidaModule } from '../../ui-compartida.module';
+import { finalize, Subscription } from 'rxjs';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef, HostListener } from '@angular/core';
 import { Lote, resumenInventario } from '../../models/lote';
 import { InventarioService } from '../../services/inventario.service';
 
@@ -7,11 +8,12 @@ export type VistaInventario = 'tarjetas' | 'tabla';
 
 @Component({
   selector: 'app-inventario',
-  standalone: false,
+  standalone: true,
+  imports: [UiCompartidaModule],
   templateUrl: './inventario.component.html',
   styleUrl: './inventario.component.scss',
 })
-export class InventarioComponent implements OnInit {
+export class InventarioComponent implements OnInit, OnDestroy {
   private readonly detector = inject(ChangeDetectorRef);
 
   refrescar(): void {
@@ -49,13 +51,22 @@ export class InventarioComponent implements OnInit {
   }
 
   detalle: Lote | null = null;
+  private consultaDetalle?: Subscription;
 
   abrirProductos(lote: Lote): void {
-    this.detalle = lote;
+    this.consultaDetalle?.unsubscribe();
+    this.mensajeError = '';
+    this.consultaDetalle = this.inventarioService.detalle(lote.numero)
+      .pipe(finalize(() => this.refrescar())).subscribe({
+        next: (detalle) => { this.detalle = detalle; },
+        error: (error: Error) => { this.mensajeError = error.message; },
+      });
   }
 
   @HostListener('document:keydown.escape')
   cerrarProductos(): void {
+    this.consultaDetalle?.unsubscribe();
+    this.consultaDetalle?.unsubscribe();
     this.detalle = null;
   }
 
@@ -70,7 +81,7 @@ export class InventarioComponent implements OnInit {
 
   ngOnInit(): void {
     this.inventarioService
-      .lotes()
+      .cabeceras()
       .pipe(finalize(() => this.refrescar()))
       .subscribe({
         next: (lotes) => (this.lotes = lotes),
@@ -88,6 +99,8 @@ export class InventarioComponent implements OnInit {
         },
       });
   }
+
+  ngOnDestroy(): void { this.consultaDetalle?.unsubscribe(); }
 
   get tiposContenido(): string[] {
     return [...new Set(this.lotes.map((lote) => lote.tipoContenido))].sort((primero, segundo) =>

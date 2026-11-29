@@ -1,3 +1,4 @@
+import { UiCompartidaModule } from '../../ui-compartida.module';
 import { finalize } from 'rxjs';
 import { Component, inject, OnInit, ChangeDetectorRef } from '@angular/core';
 import {
@@ -44,7 +45,8 @@ const ALTO_TENDENCIA = 40;
 
 @Component({
   selector: 'app-dashboard',
-  standalone: false,
+  standalone: true,
+  imports: [UiCompartidaModule],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })

@@ -1,17 +1,20 @@
-import { finalize } from 'rxjs';
+import { UiCompartidaModule } from '../../ui-compartida.module';
+import { CalendarioModule } from '../../calendario.module';
+import { finalize, Subscription } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { tienePermiso } from '../../models/permisos';
-import { Component, inject, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { Compra, resumenCompras, opcionesCompra } from '../../models/compra';
 import { CompraService, FiltrosCompra } from '../../services/compra.service';
 
 @Component({
   selector: 'app-compras',
-  standalone: false,
+  standalone: true,
+  imports: [UiCompartidaModule, CalendarioModule],
   templateUrl: './compras.component.html',
   styleUrl: './compras.component.scss',
 })
-export class ComprasComponent implements OnInit {
+export class ComprasComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
 
   get puedeVerMetricas(): boolean {
@@ -32,12 +35,13 @@ export class ComprasComponent implements OnInit {
   private readonly compraService = inject(CompraService);
 
   compras: Compra[] = [];
+  totalRegistros = 0;
+  private consulta?: Subscription;
   paginaActual = 1;
   readonly registrosPorPagina = 10;
 
   get comprasVisibles(): Compra[] {
-    const inicio = (this.paginaActual - 1) * this.registrosPorPagina;
-    return this.compras.slice(inicio, inicio + this.registrosPorPagina);
+    return this.compras;
   }
 
   resumen = { ...resumenCompras };
@@ -56,7 +60,7 @@ export class ComprasComponent implements OnInit {
 
   ngOnInit(): void {
     this.compraService
-      .opciones()
+      .opcionesHistorial()
       .pipe(finalize(() => this.refrescar()))
       .subscribe({
         next: (opciones) => {
@@ -82,15 +86,27 @@ export class ComprasComponent implements OnInit {
     }
   }
 
-  cargarCompras(): void {
-    this.filtrosAplicados = { ...this.filtros };
-    this.compraService
-      .listar(this.filtros)
+  cargarCompras(): void { this.cargarPagina(1, { ...this.filtros }); }
+
+  cambiarPagina(pagina: number): void {
+    if (!Number.isInteger(pagina) || pagina < 1 || pagina > Math.ceil(this.totalRegistros / this.registrosPorPagina)) return;
+    this.cargarPagina(pagina, this.filtrosAplicados);
+  }
+
+  ngOnDestroy(): void { this.consulta?.unsubscribe(); }
+
+  private cargarPagina(pagina: number, filtros: FiltrosCompra): void {
+    this.consulta?.unsubscribe();
+    this.mensajeError = '';
+    this.consulta = this.compraService
+      .listarPagina(filtros, pagina, this.registrosPorPagina)
       .pipe(finalize(() => this.refrescar()))
       .subscribe({
-        next: (compras) => {
-          this.compras = compras;
-          this.paginaActual = 1;
+        next: (respuesta) => {
+          this.filtrosAplicados = filtros;
+          this.compras = respuesta.compras;
+          this.totalRegistros = respuesta.total;
+          this.paginaActual = respuesta.pagina;
         },
         error: (error: Error) => {
           this.mensajeError = error.message;
