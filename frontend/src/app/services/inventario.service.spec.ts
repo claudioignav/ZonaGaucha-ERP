@@ -21,3 +21,13 @@ it('consulta existencias desde el backend', () => {
   servicio.resumen().subscribe();
   http.expectOne(RUTAS_API.inventario + '/resumen').flush({});
 });
+
+it('consulta cabeceras sin productos y carga un solo lote al abrirlo', () => {
+  const servicio = TestBed.inject(InventarioService);
+  servicio.cabeceras().subscribe();
+  const consulta = http.expectOne((r) => r.url === RUTAS_API.inventario + '/lotes');
+  expect(consulta.request.params.get('resumen')).toBe('true');
+  consulta.flush([]);
+  servicio.detalle(12).subscribe();
+  http.expectOne(RUTAS_API.inventario + '/lotes/12').flush({ numero: 12, productos: [] });
+});

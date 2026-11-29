@@ -6,6 +6,13 @@ import { manejarErrorHttp } from './errores';
 
 export type VentaNueva = VentaFormulario & { valorBruto: number; valorNeto: number };
 
+export interface PaginaVentas {
+  ventas: Venta[];
+  total: number;
+  pagina: number;
+  limite: number;
+}
+
 export type FiltrosVenta = Partial<
   Record<'numeroFactura' | 'desde' | 'hasta' | 'plataforma' | 'tipoPago', string>
 >;
@@ -18,12 +25,22 @@ export class VentaService {
     return this.http.get<Venta[]>(RUTAS_API.ventas, { params: filtros }).pipe(manejarErrorHttp());
   }
 
+  listarPagina(filtros: FiltrosVenta = {}, pagina = 1, limite = 10) {
+    return this.http.get<PaginaVentas>(RUTAS_API.ventas, {
+      params: { ...filtros, pagina, limite },
+    }).pipe(manejarErrorHttp());
+  }
+
   resumen() {
     return this.http.get<ResumenVentas>(RUTAS_API.ventas + '/resumen').pipe(manejarErrorHttp());
   }
 
   opciones() {
     return this.http.get<OpcionesVenta>(RUTAS_API.ventas + '/opciones').pipe(manejarErrorHttp());
+  }
+
+  opcionesHistorial() {
+    return this.http.get<OpcionesVenta>(RUTAS_API.ventas + '/opciones', { params: { historial: 'true' } }).pipe(manejarErrorHttp());
   }
 
   crear(venta: VentaNueva) {

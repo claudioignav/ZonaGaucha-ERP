@@ -1,3 +1,4 @@
+import { Compra } from '../../models/compra';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -23,13 +24,14 @@ const registros = [
     compraNeta: 1190,
   },
 ];
+const pagina = (compras: Compra[], total = compras.length, actual = 1) => ({ compras, total, pagina: actual, limite: 10 });
 let fixture: ComponentFixture<ComprasComponent>;
 let http: HttpTestingController;
 let navegar: ReturnType<typeof vi.spyOn>;
 
 beforeEach(async () => {
   TestBed.configureTestingModule({
-    imports: [AppModule],
+    imports: [AppModule, ComprasComponent],
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   TestBed.inject(AuthService).sesion = { token: 'prueba', id: 1, nombre: 'Ana', rol: 'Administrador' };
@@ -58,7 +60,7 @@ beforeEach(async () => {
         promedioVenta: 20,
         productosDisponibles: 8,
       });
-    else if (peticion.request.url === RUTAS_API.compras) peticion.flush(registros);
+    else if (peticion.request.url === RUTAS_API.compras) peticion.flush(pagina(registros));
     else peticion.flush([{ id: 1, nombre: 'Tarjeta' }]);
   }
 
@@ -79,7 +81,7 @@ it('vuelve a consultar al aplicar un filtro', () => {
 
   expect(peticion.request.params.get('numeroFactura')).toBe('F1');
 
-  peticion.flush([]);
+  peticion.flush(pagina([]));
 
   expect(fixture.componentInstance.compras).toEqual([]);
 });
@@ -92,6 +94,41 @@ it('muestra el error de carga recibido del backend', async () => {
   await fixture.whenStable();
 
   expect(fixture.componentInstance.mensajeError).toBe('No se pudo cargar');
+});
+
+it('limpia el aviso de error cuando vuelve a buscar compras correctamente', async () => {
+  fixture.componentInstance.cargarCompras();
+  http.expectOne((r) => r.url === RUTAS_API.compras).flush(
+    { error: 'Error interno del servidor' }, { status: 500, statusText: 'Error' },
+  );
+  await fixture.whenStable();
+  expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+
+  fixture.componentInstance.cargarCompras();
+  http.expectOne((r) => r.url === RUTAS_API.compras).flush(pagina(registros));
+  await fixture.whenStable();
+
+  expect(fixture.componentInstance.mensajeError).toBe('');
+  expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('conserva para el pdf los filtros de la última búsqueda exitosa', async () => {
+  fixture.componentInstance.filtros.proveedor = 'Proveedor de Prueba';
+  fixture.componentInstance.cargarCompras();
+  http.expectOne((r) => r.url === RUTAS_API.compras).flush(pagina(registros));
+  await fixture.whenStable();
+
+  fixture.componentInstance.filtros.proveedor = 'Otro proveedor';
+  fixture.componentInstance.cargarCompras();
+  http.expectOne((r) => r.url === RUTAS_API.compras).flush(
+    { error: 'No se pudo cargar' }, { status: 500, statusText: 'Error' },
+  );
+  await fixture.whenStable();
+
+  fixture.componentInstance.exportarPdf();
+  const peticion = http.expectOne((r) => r.url === RUTAS_API.compras + '/pdf');
+  expect(peticion.request.params.get('proveedor')).toBe('Proveedor de Prueba');
+  peticion.flush(null, { status: 500, statusText: 'Error' });
 });
 
 it('muestra la fecha y los montos entregados por la API con sus formatos', () => {
@@ -113,7 +150,7 @@ it('el usuario registra pero no consulta metricas ni ve acciones de modificacion
   http.expectNone(RUTAS_API.compras + '/resumen');
   for (const peticion of http.match(() => true)) {
     if (peticion.request.url.endsWith('/opciones')) peticion.flush({});
-    else peticion.flush(registros);
+    else peticion.flush(pagina(registros));
   }
   await pantalla.whenStable();
   expect(pantalla.nativeElement.querySelector('a[href="/compras/nueva"]')).not.toBeNull();
@@ -128,7 +165,7 @@ it('el administrador conserva metricas y acciones de modificacion', () => {
 
 it('muestra una fila por compra con sus unidades y el resto de productos', () => {
   fixture.componentInstance.cargarCompras();
-  http.expectOne((r) => r.url === RUTAS_API.compras).flush([
+  http.expectOne((r) => r.url === RUTAS_API.compras).flush(pagina([
     {
       ...registros[0],
       productos: [
@@ -136,7 +173,7 @@ it('muestra una fila por compra con sus unidades y el resto de productos', () =>
         { producto: 'Poncho', cantidad: 5 },
       ],
     },
-  ]);
+  ]));
   fixture.detectChanges();
 
   const filas = fixture.nativeElement.querySelectorAll('tbody tr');
@@ -148,7 +185,7 @@ it('muestra una fila por compra con sus unidades y el resto de productos', () =>
 
 it('abre el detalle de la compra con precio y subtotal por linea', () => {
   fixture.componentInstance.cargarCompras();
-  http.expectOne((r) => r.url === RUTAS_API.compras).flush([
+  http.expectOne((r) => r.url === RUTAS_API.compras).flush(pagina([
     {
       ...registros[0],
       productos: [
@@ -156,7 +193,7 @@ it('abre el detalle de la compra con precio y subtotal por linea', () => {
         { producto: 'Poncho', cantidad: 2, precioUnitario: null, subtotal: null },
       ],
     },
-  ]);
+  ]));
   fixture.detectChanges();
   fixture.nativeElement.querySelector('button[title="Ver detalle"]').click();
   fixture.detectChanges();
@@ -174,62 +211,45 @@ it('abre el detalle de la compra con precio y subtotal por linea', () => {
 });
 
 
-it('cambia las filas visibles al avanzar y volver a la primera página', async () => {
+it('solicita diez registros al avanzar y conserva el total del servidor', async () => {
   fixture.componentInstance.cargarCompras();
-  http.expectOne((r) => r.url === RUTAS_API.compras).flush(
-    Array.from({ length: 21 }, (_, i) => ({ ...registros[0], id: i + 1, numeroFactura: 'F' + (i + 1) })),
-  );
-  await fixture.whenStable();
-
-  const filas = () => Array.from(fixture.nativeElement.querySelectorAll('app-tabla-contenido tbody tr')) as HTMLTableRowElement[];
-  const boton = (texto: string) => (Array.from(fixture.nativeElement.querySelectorAll('app-tabla-contenido button')) as HTMLButtonElement[])
-    .find((b) => b.textContent?.trim() === texto)!;
-
-  expect(filas()).toHaveLength(10);
-  expect(filas()[0].cells[0].textContent).toBe('F1');
-  boton('Siguiente').click();
-  await fixture.whenStable();
-  expect(filas()).toHaveLength(10);
-  expect(filas()[0].cells[0].textContent).toBe('F11');
-  boton('Siguiente').click();
-  await fixture.whenStable();
-  expect(filas()).toHaveLength(1);
-  expect(filas()[0].cells[0].textContent).toBe('F21');
-  expect(boton('Siguiente').disabled).toBe(true);
-  boton('1').click();
-  await fixture.whenStable();
-  expect(filas()).toHaveLength(10);
-  expect(filas()[0].cells[0].textContent).toBe('F1');
-});
-
-it('vuelve a la primera página al filtrar y muestra cero cuando no hay resultados', async () => {
-  const listado = Array.from({ length: 21 }, (_, i) => ({
-    ...registros[0], id: i + 1, numeroFactura: 'F' + (i + 1),
-  }));
-  fixture.componentInstance.cargarCompras();
-  http.expectOne((r) => r.url === RUTAS_API.compras).flush(listado);
+  const primera = http.expectOne((r) => r.url === RUTAS_API.compras);
+  expect(primera.request.params.get('pagina')).toBe('1');
+  expect(primera.request.params.get('limite')).toBe('10');
+  primera.flush(pagina(registros, 21));
   await fixture.whenStable();
   const siguiente = () => (Array.from(fixture.nativeElement.querySelectorAll('app-tabla-contenido button')) as HTMLButtonElement[])
-    .find((b) => b.textContent?.trim() === 'Siguiente')!;
+    .find((boton) => boton.textContent?.trim() === 'Siguiente')!;
   siguiente().click();
+  const segunda = http.expectOne((r) => r.url === RUTAS_API.compras);
+  expect(segunda.request.params.get('pagina')).toBe('2');
+  segunda.flush(pagina([{ ...registros[0], id: 11, numeroFactura: 'F11' }], 21, 2));
   await fixture.whenStable();
-
-  fixture.componentInstance.filtros.numeroFactura = 'FILTRADA';
-  fixture.componentInstance.cargarCompras();
-  http.expectOne((r) => r.url === RUTAS_API.compras).flush(
-    listado.map((registro) => ({ ...registro, numeroFactura: 'FILTRADA-' + registro.id })),
-  );
+  expect(fixture.nativeElement.querySelector('tbody tr td').textContent).toBe('F11');
+  expect(fixture.componentInstance.totalRegistros).toBe(21);
+  siguiente().click();
+  http.expectOne((r) => r.url === RUTAS_API.compras)
+    .flush(pagina([{ ...registros[0], id: 21, numeroFactura: 'F21' }], 21, 3));
   await fixture.whenStable();
-  const tabla = fixture.nativeElement.querySelector('app-tabla-contenido');
-  expect(tabla.querySelector('tbody tr td').textContent).toBe('FILTRADA-1');
-  expect(tabla.textContent.replace(/\s+/g, ' ')).toContain('Mostrando 1-10 de 21 registros');
-
-  fixture.componentInstance.cargarCompras();
-  http.expectOne((r) => r.url === RUTAS_API.compras).flush([]);
-  await fixture.whenStable();
-  expect(tabla.querySelectorAll('tbody tr')).toHaveLength(0);
-  expect(tabla.textContent.replace(/\s+/g, ' ')).toContain('Mostrando 0-0 de 0 registros');
   expect(siguiente().disabled).toBe(true);
+});
+
+it('conserva los filtros aplicados al cambiar de pagina y vuelve a la primera al buscar', () => {
+  fixture.componentInstance.filtros.proveedor = 'Shopify';
+  fixture.componentInstance.cargarCompras();
+  http.expectOne((r) => r.url === RUTAS_API.compras).flush(pagina(registros, 21));
+  fixture.componentInstance.filtros.proveedor = 'WhatsApp';
+  fixture.componentInstance.cambiarPagina(2);
+  const segunda = http.expectOne((r) => r.url === RUTAS_API.compras);
+  expect(segunda.request.params.get('proveedor')).toBe('Shopify');
+  segunda.flush(pagina(registros, 21, 2));
+  fixture.componentInstance.cargarCompras();
+  const nueva = http.expectOne((r) => r.url === RUTAS_API.compras);
+  expect(nueva.request.params.get('pagina')).toBe('1');
+  expect(nueva.request.params.get('proveedor')).toBe('WhatsApp');
+  nueva.flush(pagina([]));
+  expect(fixture.componentInstance.paginaActual).toBe(1);
+  expect(fixture.componentInstance.totalRegistros).toBe(0);
 });
 
 it('exporta el pdf con los filtros aplicados y lo descarga', () => {
@@ -239,7 +259,7 @@ it('exporta el pdf con los filtros aplicados y lo descarga', () => {
 
   fixture.componentInstance.filtros.proveedor = 'Proveedor de Prueba';
   fixture.componentInstance.cargarCompras();
-  http.expectOne((r) => r.url === RUTAS_API.compras).flush(registros);
+  http.expectOne((r) => r.url === RUTAS_API.compras).flush(pagina(registros));
   fixture.componentInstance.filtros.proveedor = 'Escrito sin aplicar';
 
   const boton = (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(
@@ -270,4 +290,17 @@ it('muestra un error si no se puede generar el pdf', () => {
 
   expect(fixture.componentInstance.mensajeError).toBe('No se pudo completar la solicitud. Intenta nuevamente.');
   expect(fixture.componentInstance.exportando).toBe(false);
+});
+
+it('cancela consultas anteriores y no solicita paginas inexistentes', () => {
+  fixture.componentInstance.cambiarPagina(0);
+  fixture.componentInstance.cambiarPagina(999);
+  http.expectNone((r) => r.url === RUTAS_API.compras);
+  fixture.componentInstance.cargarCompras();
+  const anterior = http.expectOne((r) => r.url === RUTAS_API.compras);
+  fixture.componentInstance.cargarCompras();
+  expect(anterior.cancelled).toBe(true);
+  const ultima = http.expectOne((r) => r.url === RUTAS_API.compras);
+  fixture.destroy();
+  expect(ultima.cancelled).toBe(true);
 });

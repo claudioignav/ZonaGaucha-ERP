@@ -22,6 +22,7 @@ export class LoginComponent {
   credenciales: Credenciales = { ...credencialesIniciales };
 
   mensajeError = '';
+  conectando = false;
 
   mostrarContrasena = false;
 
@@ -31,6 +32,7 @@ export class LoginComponent {
   ) {}
 
   iniciarSesion(): void {
+    if (this.conectando) return;
     const { correo, contrasena } = this.credenciales;
     if (!correo.trim() || !contrasena.trim()) {
       this.mensajeError = 'Ingresa tu correo y contraseña.';
@@ -45,10 +47,11 @@ export class LoginComponent {
     }
 
     this.mensajeError = '';
+    this.conectando = true;
 
     this.authService
       .iniciarSesion(this.credenciales)
-      .pipe(finalize(() => this.refrescar()))
+      .pipe(finalize(() => { this.conectando = false; this.refrescar(); }))
       .subscribe({
         next: (sesion) => {
           this.mensajeError = '';

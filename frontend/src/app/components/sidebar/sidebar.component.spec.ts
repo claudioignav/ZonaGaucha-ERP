@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AppModule } from '../../app-module';
+import { UiCompartidaModule } from '../../ui-compartida.module';
 import { SidebarComponent } from './sidebar.component';
 import { AuthService } from '../../services/auth.service';
 
@@ -7,7 +8,7 @@ it('muestra el nombre y rol del backend y permite cerrar sesion', async () => {
   const auth = { sesion: { id: 7, nombre: 'Ana', apellidos: 'Rojas', rol: 'Usuario' }, cerrarSesion: vi.fn() };
 
   TestBed.configureTestingModule({
-    imports: [AppModule],
+    imports: [AppModule, UiCompartidaModule],
     providers: [{ provide: AuthService, useValue: auth }],
   });
 
@@ -35,7 +36,7 @@ it('muestra el nombre y rol del backend y permite cerrar sesion', async () => {
 
 it.each(['Usuario', 'Administrador'])('el menu de %s muestra solo sus accesos', async rol => {
   TestBed.configureTestingModule({
-    imports: [AppModule],
+    imports: [AppModule, UiCompartidaModule],
     providers: [{ provide: AuthService, useValue: { sesion: { rol } } }],
   });
   const fixture = TestBed.createComponent(SidebarComponent);
@@ -53,7 +54,7 @@ it.each(['Usuario', 'Administrador'])('el menu de %s muestra solo sus accesos', 
 
 it('alterna modulos y catalogos de forma independiente', async () => {
   TestBed.configureTestingModule({
-    imports: [AppModule],
+    imports: [AppModule, UiCompartidaModule],
     providers: [{ provide: AuthService, useValue: { sesion: { rol: 'Usuario' } } }],
   });
   const fixture = TestBed.createComponent(SidebarComponent);
@@ -77,7 +78,7 @@ it('alterna modulos y catalogos de forma independiente', async () => {
 
 it('cierra el menu movil al tocar el fondo sin cambiar las secciones', async () => {
   TestBed.configureTestingModule({
-    imports: [AppModule],
+    imports: [AppModule, UiCompartidaModule],
     providers: [{ provide: AuthService, useValue: { sesion: { rol: 'Usuario' } } }],
   });
   const fixture = TestBed.createComponent(SidebarComponent);

@@ -1,3 +1,4 @@
+import { UiCompartidaModule } from '../../ui-compartida.module';
 import { finalize } from 'rxjs';
 import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
 import { NgForm } from '@angular/forms';
@@ -6,7 +7,8 @@ import { UsuarioEdicion, UsuarioNuevo, UsuarioService } from '../../services/usu
 
 @Component({
   selector: 'app-administrar-cuentas',
-  standalone: false,
+  standalone: true,
+  imports: [UiCompartidaModule],
   templateUrl: './administrar-cuentas.component.html',
   styleUrl: './administrar-cuentas.component.scss',
 })

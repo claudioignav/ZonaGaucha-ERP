@@ -1,3 +1,4 @@
+import { UiCompartidaModule } from '../../ui-compartida.module';
 import { Component } from '@angular/core';
 import { Proveedor } from '../../models/proveedor';
 import { PaginaCatalogo } from '../pagina-catalogo';
@@ -5,7 +6,8 @@ import { normalizarRut } from '../../validators/rut.validator';
 
 @Component({
   selector: 'app-proveedores',
-  standalone: false,
+  standalone: true,
+  imports: [UiCompartidaModule],
   templateUrl: './proveedores.component.html',
   styleUrl: './proveedores.component.scss',
 })

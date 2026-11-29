@@ -62,12 +62,12 @@
   </section>
 
   <app-tabla-contenido
-    [totalRegistros]="ventas.length"
+    [totalRegistros]="totalRegistros"
     [paginado]="true"
     [compacta]="true"
     [registrosPorPagina]="registrosPorPagina"
     [paginaActual]="paginaActual"
-    (paginaCambiada)="paginaActual = $event"
+    (paginaCambiada)="cambiarPagina($event)"
   >
     <table>
       <thead>

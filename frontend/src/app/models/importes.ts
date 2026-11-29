@@ -23,7 +23,7 @@ export interface ImpuestoInterpretado {
 }
 
 // admite "19%", "19,5%", "190" o "$190", cualquier otro texto no es un impuesto valido
-const FORMATO_IMPUESTO = /^\s*\$?\s*\d+([.,]\d+)?\s*%?\s*$/;
+const FORMATO_IMPUESTO = /^\$?\s*\d+(?:[.,]\d+)?\s*%?$/;
 
 export const interpretarImpuesto = (texto: number | string | null | undefined): ImpuestoInterpretado => {
   const original = String(texto ?? '').trim();

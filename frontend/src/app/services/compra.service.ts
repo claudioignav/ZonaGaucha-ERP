@@ -27,6 +27,12 @@ export class CompraService {
     return this.http.get<Compra[]>(RUTAS_API.compras, { params: filtros }).pipe(manejarErrorHttp());
   }
 
+  listarPagina(filtros: FiltrosCompra = {}, pagina = 1, limite = 10) {
+    return this.http.get<{ compras: Compra[]; total: number; pagina: number; limite: number }>(RUTAS_API.compras, {
+      params: { ...filtros, pagina, limite },
+    }).pipe(manejarErrorHttp());
+  }
+
   // descarga el pdf con los mismos filtros de la tabla
   exportarPdf(filtros: FiltrosCompra = {}) {
     return this.http
@@ -40,6 +46,10 @@ export class CompraService {
 
   opciones() {
     return this.http.get<OpcionesCompra>(RUTAS_API.compras + '/opciones').pipe(manejarErrorHttp());
+  }
+
+  opcionesHistorial() {
+    return this.http.get<OpcionesCompra>(RUTAS_API.compras + '/opciones', { params: { historial: 'true' } }).pipe(manejarErrorHttp());
   }
 
   crear(compra: CompraNueva) {

@@ -4,7 +4,7 @@
   <table class="w-full min-w-[520px] text-sm">
     <thead class="bg-verde-claro text-left text-xs font-bold text-verde-oscuro uppercase">
       <tr>
-        <th scope="col" class="px-6 py-3.5">Nombre del Producto</th>
+        <th id="encabezado-producto" scope="col" class="px-6 py-3.5">Nombre del Producto</th>
         <th scope="col" class="w-32 px-3 py-3.5">Cantidad</th>
         <th scope="col" class="w-28 px-3 py-3.5 text-center">Acciones</th>
       </tr>
@@ -13,7 +13,7 @@
       @for (detalle of productos; track $index; let i = $index) {
         <tr class="border-slate-200" [class.border-b]="!$last" [class.bg-fondo]="filaAlterna && $odd">
           <td class="px-6 py-3">
-            <select class="campo bg-white" aria-label="Seleccionar producto..." [name]="'producto-' + i" [(ngModel)]="detalle.producto">
+            <select class="campo bg-white" aria-labelledby="encabezado-producto" [name]="'producto-' + i" [(ngModel)]="detalle.producto">
               <option value="">Seleccionar producto...</option>
               @for (producto of opciones; track producto) {
                 <option [value]="producto">{{ producto }}</option>

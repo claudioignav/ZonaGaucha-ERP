@@ -44,12 +44,16 @@
       </div>
     </div>
 
+    @if (conectando) {
+      <p role="status" aria-live="polite" class="mt-4 text-xs text-slate-600">Conectando al servidor… Esto puede tardar unos segundos.</p>
+    }
+
     @if (mensajeError) {
       <p class="mt-4 rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{{ mensajeError }}</p>
     }
 
-    <button type="submit" class="mt-7 w-full rounded-md bg-[#2e7d32] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#276b2b]">
-      Iniciar Sesión
+    <button type="submit" [disabled]="conectando" [attr.aria-busy]="conectando" class="mt-7 w-full rounded-md bg-[#2e7d32] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#276b2b]">
+      {{ conectando ? 'Conectando…' : 'Iniciar Sesión' }}
     </button>
   </form>
 </div>

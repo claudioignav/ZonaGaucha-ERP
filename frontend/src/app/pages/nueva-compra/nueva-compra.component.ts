@@ -1,3 +1,4 @@
+import { UiCompartidaModule } from '../../ui-compartida.module';
 import { finalize } from 'rxjs';
 import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -7,7 +8,8 @@ import { CompraService } from '../../services/compra.service';
 
 @Component({
   selector: 'app-nueva-compra',
-  standalone: false,
+  standalone: true,
+  imports: [UiCompartidaModule],
   templateUrl: './nueva-compra.component.html',
   styleUrl: './nueva-compra.component.scss',
 })

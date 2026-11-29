@@ -27,13 +27,13 @@ let http: HttpTestingController;
 
 beforeEach(async () => {
   TestBed.configureTestingModule({
-    imports: [AppModule],
+    imports: [AppModule, InventarioComponent],
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   http = TestBed.inject(HttpTestingController);
   fixture = TestBed.createComponent(InventarioComponent);
   fixture.detectChanges();
-  http.expectOne(RUTAS_API.inventario + '/lotes').flush(registros);
+  http.expectOne((r) => r.url === RUTAS_API.inventario + '/lotes' && r.params.get('resumen') === 'true').flush(registros);
   http.expectOne(RUTAS_API.inventario + '/resumen').flush({
     fechaActual: '2026-10-07T12:00',
     promedioVenta: 20,
@@ -317,6 +317,9 @@ describe('ver productos de un lote', () => {
 
   async function abrirDesde(contenedor: string): Promise<void> {
     botonVer(contenedor).click();
+    const peticion = http.expectOne((r) => r.url.startsWith(RUTAS_API.inventario + '/lotes/'));
+    const numero = Number(peticion.request.url.split('/').pop());
+    peticion.flush(fixture.componentInstance.lotes.find((lote) => lote.numero === numero));
     await fixture.whenStable();
   }
 
@@ -361,7 +364,7 @@ describe('ver productos de un lote', () => {
 
     await abrirDesde('.tabla-contenido tbody');
 
-    expect(fixture.componentInstance.detalle).toBe(fixture.componentInstance.lotes[0]);
+    expect(fixture.componentInstance.detalle).toEqual(fixture.componentInstance.lotes[0]);
     expect(filasModal()).toHaveLength(3);
 
     fixture.nativeElement.querySelector('[role="dialog"] button.boton-oscuro').click();
@@ -406,4 +409,20 @@ it('muestra el error de carga recibido del backend', async () => {
   await fixture.whenStable();
 
   expect(fixture.componentInstance.mensajeError).toBe('No se pudo cargar');
+});
+
+it('muestra errores del detalle y cancela la solicitud al cerrar', () => {
+  fixture.componentInstance.abrirProductos(registros[0]);
+  http.expectOne(RUTAS_API.inventario + '/lotes/12')
+    .flush({ error: 'Sin conexion' }, { status: 503, statusText: 'Unavailable' });
+  expect(fixture.componentInstance.mensajeError).toBe('No se pudo conectar con el servidor. Inténtalo nuevamente.');
+  fixture.componentInstance.abrirProductos(registros[0]);
+  const pendiente = http.expectOne(RUTAS_API.inventario + '/lotes/12');
+  fixture.componentInstance.cerrarProductos();
+  expect(pendiente.cancelled).toBe(true);
+  expect(fixture.componentInstance.detalle).toBeNull();
+  fixture.componentInstance.abrirProductos(registros[0]);
+  const ultima = http.expectOne(RUTAS_API.inventario + '/lotes/12');
+  fixture.destroy();
+  expect(ultima.cancelled).toBe(true);
 });

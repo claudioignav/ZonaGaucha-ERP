@@ -120,3 +120,23 @@ it('limpia el error anterior mientras espera la respuesta del nuevo intento', as
   expect(auth.iniciarSesion).toHaveBeenCalledTimes(2);
   respuesta.complete();
 });
+
+it('avisa durante la conexion, evita duplicados y habilita el boton tras un error', async () => {
+  const respuesta = new Subject();
+  const auth = { iniciarSesion: vi.fn(() => respuesta) };
+  TestBed.configureTestingModule({ imports: [AppModule], providers: [{ provide: AuthService, useValue: auth }] });
+  const fixture = TestBed.createComponent(LoginComponent);
+  const componente = fixture.componentInstance;
+  componente.credenciales = { correo: 'ana@correo.cl', contrasena: claveDePrueba };
+  componente.iniciarSesion();
+  componente.iniciarSesion();
+  fixture.detectChanges();
+  expect(auth.iniciarSesion).toHaveBeenCalledTimes(1);
+  expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Conectando al servidor');
+  expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(true);
+  respuesta.error(new Error('No se pudo conectar con el servidor. Inténtalo nuevamente.'));
+  fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('[role="status"]')).toBeNull();
+  expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(false);
+  expect(fixture.nativeElement.textContent).toContain('No se pudo conectar con el servidor. Inténtalo nuevamente.');
+});

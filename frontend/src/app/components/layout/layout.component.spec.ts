@@ -3,7 +3,7 @@ import { AppModule } from '../../app-module';
 import { LayoutComponent } from './layout.component';
 
 it('incluye menu y espacio para las paginas', async () => {
-  TestBed.configureTestingModule({ imports: [AppModule] });
+  TestBed.configureTestingModule({ imports: [AppModule, LayoutComponent] });
 
   const fixture = TestBed.createComponent(LayoutComponent);
 
