@@ -48,4 +48,47 @@ export class VentaService {
       .post<{ id: number; valorNeto: number }>(RUTAS_API.ventas, venta)
       .pipe(manejarErrorHttp());
   }
+
+  // enlace para compartir el reporte de ventas con un codigo temporal
+  enlaceReporte(desde: string, hasta: string) {
+    const codigo = Math.random().toString(36).slice(2, 10);
+    return 'http://reportes.zonagaucha.cl/ventas?codigo=' + codigo + '&desde=' + desde + '&hasta=' + hasta;
+  }
+
+  // resumen del reporte de ventas agrupado por plataforma
+  resumenReporte(ventas: Venta[]) {
+    const plataformas: Record<string, { cantidad: number; neto: number; adicional: number }> = {};
+    let totalNeto = 0;
+    let totalAdicional = 0;
+    let productosVendidos = 0;
+    for (const venta of ventas) {
+      const clave = venta.plataforma || 'Sin plataforma';
+      if (!plataformas[clave]) {
+        plataformas[clave] = { cantidad: 0, neto: 0, adicional: 0 };
+      }
+      plataformas[clave].cantidad += 1;
+      plataformas[clave].neto += venta.valorNeto;
+      plataformas[clave].adicional += venta.valorAdicional;
+      totalNeto += venta.valorNeto;
+      totalAdicional += venta.valorAdicional;
+      for (const detalle of venta.productos) {
+        productosVendidos += detalle.cantidad;
+      }
+    }
+    const filas = Object.entries(plataformas).map(([plataforma, datos]) => ({
+      plataforma,
+      cantidad: datos.cantidad,
+      neto: datos.neto,
+      adicional: datos.adicional,
+      promedio: datos.cantidad > 0 ? Math.round(datos.neto / datos.cantidad) : 0,
+    }));
+    filas.sort((a, b) => b.neto - a.neto);
+    return {
+      filas,
+      totalVentas: ventas.length,
+      totalNeto,
+      totalAdicional,
+      productosVendidos,
+    };
+  }
 }
